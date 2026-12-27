@@ -1,11 +1,9 @@
 # WPS 365 SDK & MCP Server
 
-从 `wps365-cli` 0.3.6（Go / Mach-O x86_64）逆向提取其内嵌 OpenAPI 规范与命令行为后重建的两个开源产物：
 
 - **`@wps365/sdk`** — 完整 TypeScript SDK，覆盖 WPS 365 Open API 的全部 **835 个操作**（814 条路径、3,345 个 component schema）以及 CLI 内置的 **120 个 curated 命令**，内置 OAuth 2.0 全流程客户端。
-- **`@wps365/mcp`** — 面向 AI Agent 的 MCP 服务，默认暴露 **124 个 MCP 工具**（120 个与 `wps365-cli mcp tools` 同名同 schema 的 curated 工具 + 4 个全量 API 发现/调用工具），支持 **stdio** 与 **Streamable HTTP** 两种传输。
+- **`@wps365/mcp`** — 面向 AI Agent 的 MCP 服务，默认暴露 **124 个 MCP 工具**，支持 **stdio** 与 **Streamable HTTP** 两种传输。
 
-> 纯静态逆向 + 本地 mock 协议验证；仓库不包含任何真实凭证、Token 或密钥。
 
 [English summary](#english-summary) · [快速开始](#快速开始) · [SDK 文档](packages/wps-sdk/README.md) · [MCP 文档](packages/wps-mcp/README.md)
 
@@ -14,13 +12,11 @@
 ## 目录
 
 - [特性总览](#特性总览)
-- [逆向来源与规范统计](#逆向来源与规范统计)
 - [仓库结构](#仓库结构)
 - [快速开始](#快速开始)
 - [认证与配置](#认证与配置)
 - [使用 SDK](#使用-sdk)
 - [使用 MCP 服务](#使用-mcp-服务)
-- [与 wps365-cli 的行为一致性](#与-wps365-cli-的行为一致性)
 - [测试与验证](#测试与验证)
 - [安全说明](#安全说明)
 - [已知边界](#已知边界)
@@ -42,13 +38,7 @@
 | MCP 传输 | stdio（Claude Code / omp / Cursor 等）；Streamable HTTP（Bearer 鉴权、`Mcp-Session-Id` 会话、CORS、并发共享） |
 | CLI | `wps-mcp login / logout / status / config / tools / serve` |
 
-## 逆向来源与规范统计
 
-目标二进制为 `wps365-cli` 0.3.6。分析流程：
-
-1. 使用 [zword](https://github.com/sai2fast/zword) MCP（`inspect_artifact` / `list_functions` / `decompile` / `xrefs` / `search_strings` / `read_native_bytes`）反编译 Go 符号（`main`、`internal/auth`、`internal/config`、`internal/ops`、`internal/mcp` 等）并解析字符串常量。
-2. 发现 CLI 首次运行时将内嵌的 `api.yaml` 与 `curated.yaml` 解包到 `~/Library/Application Support/wps365-cli/spec/`；本仓库 `specs/` 即该快照。
-3. 通过本地 mock HTTP 服务动态运行 CLI（`--dry-run`、设备登录、`mcp tools --json` 等），逐一核对 OAuth 表单、请求头、查询编码、body 映射、错误格式和 MCP 工具 schema。
 
 | 统计项 | 数量 |
 | --- | ---: |
@@ -329,37 +319,6 @@ node packages/wps-mcp/dist/cli.js serve \
 - 会话：首次 `initialize` 返回 `Mcp-Session-Id`，后续请求携带该头；无 token → 401，缺会话 → 400，失效会话 → 404。
 - 可选 `--cors-origin http://localhost:3000` 允许浏览器跨域。
 
-### `wps-mcp` CLI 速查
-
-```sh
-node packages/wps-mcp/dist/cli.js login [--device] [--scopes a,b] [--no-browser]
-node packages/wps-mcp/dist/cli.js logout
-node packages/wps-mcp/dist/cli.js status
-node packages/wps-mcp/dist/cli.js config path
-node packages/wps-mcp/dist/cli.js config get
-node packages/wps-mcp/dist/cli.js config set [--client-id ID] [--client-secret SECRET] \
-  [--api-base URL] [--auth-url URL] [--token-url URL] [--device-auth-url URL] \
-  [--redirect-uri URL] [--mode auto|delegated|app]
-node packages/wps-mcp/dist/cli.js tools [--domains a,b] [--all-operations] [--json]
-node packages/wps-mcp/dist/cli.js serve [--transport stdio|http] [--host HOST] [--port PORT] \
-  [--listen HOST:PORT] [--http-token TOKEN] [--cors-origin ORIGIN] \
-  [--domains a,b] [--all-operations]
-```
-
-`config set` 写入 `~/.config/wps365-mcp/config.json`（0600），`config get` 对 `clientSecret` 脱敏显示为 `***`。传入空字符串可删除该字段。
-
-## 与 wps365-cli 的行为一致性
-
-| 方面 | 一致性实现 |
-| --- | --- |
-| 端点与环境变量 | `WPS365_*` 同名；API Base 默认值与设备码端点推导规则一致 |
-| OAuth 表单 | `application/x-www-form-urlencoded`，字段名为 `snake_case`；设备码 `grant_type=urn:ietf:params:oauth:grant-type:device_code`；scope 归一化（拆分、去重、排序、空格连接） |
-| Token 刷新 | 过期前 60 s 刷新；响应未带新 `refresh_token` 时保留旧值；新增 `expires_in`/`expires_at` 解析 |
-| 请求构造 | 查询键字典序编码（与 Go `url.Values.Encode` 一致）、数组重复同名键、布尔 `true`/`false`；路径参数 URL 编码；JSON body + `Content-Type: application/json`；`Authorization: Bearer` |
-| Curated 映射 | flag 默认值（含 `false`、空串、默认数组）、`split_csv \| to_int \| wrap(...)` 自动数组映射、body defaults 按 JSON 路径、dispatch 路由替换/丢弃 body、header 映射、必填校验与错误提示 |
-| 错误模型 | 非 2xx 抛 `WpsApiError`，消息形如 `api request failed with status 401: {"code":...,"msg":"..."}`；保留 `status`、`body`、`code`、`msg`、`url` |
-| MCP 工具 schema | 120 个 curated 工具名、`properties`、`required`、`type`、`default`、`enum`、`description` 与 `wps365-cli mcp tools --json` 对比 0 差异（除额外新增的 `token_type`） |
-| API 路径校验 | 未知操作路径在发出请求前拒绝：`no <METHOD> operation matched path "<path>"` |
 
 ## 测试与验证
 
