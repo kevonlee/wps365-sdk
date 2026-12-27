@@ -1,0 +1,20 @@
+{
+  "name": "@wps365/sdk",
+  "version": "0.1.0",
+  "description": "Complete TypeScript SDK for the WPS 365 Open API (835 OpenAPI operations + 120 curated commands) with OAuth helpers",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./spec": "./dist/generated/openapi.json"
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}

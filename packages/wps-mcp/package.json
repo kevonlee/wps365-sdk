@@ -1,0 +1,25 @@
+{
+  "name": "@wps365/mcp",
+  "version": "0.1.0",
+  "description": "WPS 365 MCP server exposing 120 curated WPS 365 commands plus access to all 835 OpenAPI operations (stdio and Streamable HTTP)",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "bin": { "wps-mcp": "./dist/cli.js" },
+  "exports": {
+    ".": { "types": "./dist/server.d.ts", "import": "./dist/server.js" },
+    "./cli": "./dist/cli.js"
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@wps365/sdk": "workspace:*"
+  }
+}
